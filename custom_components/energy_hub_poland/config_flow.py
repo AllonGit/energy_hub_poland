@@ -601,15 +601,21 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
     async def async_step_g13_config(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Handle G13 tariff configuration (Tauron 3-zone seasonal)."""
+        """Handle G13 tariff configuration (Tauron seasonal, Enea monthly table)."""
         errors: dict[str, str] = {}
+        # Enea G13active zones come from the operator's monthly table.
+        is_enea = self.config_data.get(CONF_PROVIDER) == PROVIDER_ENEA
         if user_input is not None:
-            hour_fields = [
-                CONF_HOURS_PEAK_1_SUMMER,
-                CONF_HOURS_PEAK_2_SUMMER,
-                CONF_HOURS_PEAK_1_WINTER,
-                CONF_HOURS_PEAK_2_WINTER,
-            ]
+            hour_fields = (
+                []
+                if is_enea
+                else [
+                    CONF_HOURS_PEAK_1_SUMMER,
+                    CONF_HOURS_PEAK_2_SUMMER,
+                    CONF_HOURS_PEAK_1_WINTER,
+                    CONF_HOURS_PEAK_2_WINTER,
+                ]
+            )
             if any(not validate_hour_format(user_input[f]) for f in hour_fields):
                 errors["base"] = "invalid_hour_range"
             else:
@@ -625,31 +631,32 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
         ).get("g13", {"p1_s": "7-13", "p2_s": "19-22", "p1_w": "7-13", "p2_w": "16-21"})
 
         s = self.config_data.get(CONF_G13_SETTINGS, {})
-        return self.async_show_form(
-            step_id="g13_config",
-            data_schema=vol.Schema(
+        schema: dict[Any, Any] = {
+            vol.Required(
+                CONF_PRICE_PEAK_1, default=s.get(CONF_PRICE_PEAK_1, 1.00)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
+            vol.Required(
+                CONF_PRICE_PEAK_2, default=s.get(CONF_PRICE_PEAK_2, 0.80)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
+            vol.Required(
+                CONF_PRICE_OFFPEAK, default=s.get(CONF_PRICE_OFFPEAK, 0.50)
+            ): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
+            vol.Optional(
+                CONF_NETWORK_VARIABLE_FEE_G13_PEAK1,
+                default=s.get(CONF_NETWORK_VARIABLE_FEE_G13_PEAK1, 0.0),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0)),
+            vol.Optional(
+                CONF_NETWORK_VARIABLE_FEE_G13_PEAK2,
+                default=s.get(CONF_NETWORK_VARIABLE_FEE_G13_PEAK2, 0.0),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0)),
+            vol.Optional(
+                CONF_NETWORK_VARIABLE_FEE_G13_OFFPEAK,
+                default=s.get(CONF_NETWORK_VARIABLE_FEE_G13_OFFPEAK, 0.0),
+            ): vol.All(vol.Coerce(float), vol.Range(min=0)),
+        }
+        if not is_enea:
+            schema.update(
                 {
-                    vol.Required(
-                        CONF_PRICE_PEAK_1, default=s.get(CONF_PRICE_PEAK_1, 1.00)
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
-                    vol.Required(
-                        CONF_PRICE_PEAK_2, default=s.get(CONF_PRICE_PEAK_2, 0.80)
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
-                    vol.Required(
-                        CONF_PRICE_OFFPEAK, default=s.get(CONF_PRICE_OFFPEAK, 0.50)
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0.01)),
-                    vol.Optional(
-                        CONF_NETWORK_VARIABLE_FEE_G13_PEAK1,
-                        default=s.get(CONF_NETWORK_VARIABLE_FEE_G13_PEAK1, 0.0),
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0)),
-                    vol.Optional(
-                        CONF_NETWORK_VARIABLE_FEE_G13_PEAK2,
-                        default=s.get(CONF_NETWORK_VARIABLE_FEE_G13_PEAK2, 0.0),
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0)),
-                    vol.Optional(
-                        CONF_NETWORK_VARIABLE_FEE_G13_OFFPEAK,
-                        default=s.get(CONF_NETWORK_VARIABLE_FEE_G13_OFFPEAK, 0.0),
-                    ): vol.All(vol.Coerce(float), vol.Range(min=0)),
                     vol.Required(
                         CONF_HOURS_PEAK_1_SUMMER,
                         default=s.get(CONF_HOURS_PEAK_1_SUMMER, defaults["p1_s"]),
@@ -667,7 +674,11 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
                         default=s.get(CONF_HOURS_PEAK_2_WINTER, defaults["p2_w"]),
                     ): str,
                 }
-            ),
+            )
+
+        return self.async_show_form(
+            step_id="g13_config",
+            data_schema=vol.Schema(schema),
             errors=errors,
         )
 

@@ -3,8 +3,27 @@
 from datetime import datetime
 from typing import Any, NamedTuple
 
-from .const import ZONE_OFFPEAK, ZONE_PEAK
+from .const import PROVIDER_CUSTOM, PROVIDER_ENEA, ZONE_OFFPEAK, ZONE_PEAK
 from .time_helpers import _POLISH_HOLIDAYS, is_peak_time, is_summer, parse_hour_ranges
+
+# Monthly G13active zones per Enea Operator distribution tariff, pkt 2.2.11
+# (edition covering 2026). p1 = strefa zalecanego ograniczania, p2 = pozostale
+# godziny doby, p3 = strefa zalecanego poboru. Zones apply every day of the week.
+# Re-check against the operator tariff whenever it is republished.
+_ENEA_G13_ZONES: dict[int, dict[str, str]] = {
+    1: {"p1": "7-10,15-20", "p2": "6-7,10-15,20-23", "p3": "23-6"},
+    2: {"p1": "7-9,16-21", "p2": "6-7,9-16,21-23", "p3": "23-6"},
+    3: {"p1": "6-9,16-23", "p2": "9-10,23-6", "p3": "10-16"},
+    4: {"p1": "6-9,18-23", "p2": "9-10,16-18,23-6", "p3": "10-16"},
+    5: {"p1": "6-9,18-23", "p2": "17-18,23-6", "p3": "9-17"},
+    6: {"p1": "6-9,18-23", "p2": "17-18,23-6", "p3": "9-17"},
+    7: {"p1": "6-9,18-23", "p2": "17-18,23-6", "p3": "9-17"},
+    8: {"p1": "6-9,18-23", "p2": "17-18,23-6", "p3": "9-17"},
+    9: {"p1": "6-9,17-23", "p2": "9-10,16-17,23-6", "p3": "10-16"},
+    10: {"p1": "7-9,16-23", "p2": "9-10,23-7", "p3": "10-16"},
+    11: {"p1": "7-9,14-21", "p2": "6-7,9-14,21-23", "p3": "23-6"},
+    12: {"p1": "7-10,13-20", "p2": "6-7,10-13,20-23", "p3": "23-6"},
+}
 
 
 class TariffPrice(NamedTuple):
@@ -67,7 +86,29 @@ def get_current_g12n_price(dt: datetime, settings: dict[str, Any]) -> TariffPric
     return TariffPrice(settings.get("price_peak"), ZONE_PEAK)
 
 
-def get_current_g13_price(dt: datetime, settings: dict[str, Any]) -> TariffPrice:
+def _get_enea_g13_price(dt: datetime, settings: dict[str, Any]) -> TariffPrice:
+    zones = _ENEA_G13_ZONES[dt.month]
+    if is_peak_time(dt, parse_hour_ranges(zones["p1"])):
+        return TariffPrice(settings.get("price_peak_1"), ZONE_PEAK)
+    if is_peak_time(dt, parse_hour_ranges(zones["p2"])):
+        return TariffPrice(settings.get("price_peak_2"), ZONE_PEAK)
+    return TariffPrice(settings.get("price_offpeak"), ZONE_OFFPEAK)
+
+
+def get_current_g13_price(
+    dt: datetime,
+    settings: dict[str, Any],
+    provider: str = PROVIDER_CUSTOM,
+) -> TariffPrice:
+    """Return the current G13 price and zone for the given moment and provider.
+
+    Enea (G13active) uses the operator's monthly zone table, valid every day of
+    the week. Other providers use the seasonal (summer/winter) model with
+    weekends and holidays billed as off-peak.
+    """
+    if provider == PROVIDER_ENEA:
+        return _get_enea_g13_price(dt, settings)
+
     if _is_weekend_or_holiday(dt):
         return TariffPrice(settings.get("price_offpeak"), ZONE_OFFPEAK)
 
