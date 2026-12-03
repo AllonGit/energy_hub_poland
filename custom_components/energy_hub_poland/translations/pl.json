@@ -67,13 +67,15 @@
         }
       },
       "g13_config": {
-        "title": "Konfiguracja taryfy G13 (Tauron)",
-        "description": "Wprowadź stawki G13. Godziny szczytów są wstępnie ustawione dla Lata/Zimy, ale możesz je edytować.",
+        "title": "Konfiguracja taryfy G13 (Enea G13active / Tauron)",
+        "description": "Wprowadź stawki G13. Dla Enea strefy są ustalane automatycznie wg miesięcznej tabeli operatora (Strefa 1 = zalecanego ograniczania, Strefa 2 = pozostałe godziny, Strefa 3 = zalecanego poboru). Dla pozostałych dostawców godziny szczytów lato/zima możesz edytować.",
         "data": {
-          "price_peak_1": "Cena Szczyt 1 (PLN/kWh)",
-          "price_peak_2": "Cena Szczyt 2 (PLN/kWh)",
-          "price_offpeak": "Cena Pozostałe (PLN/kWh)",
-          "network_variable_fee": "Opłata zmienna sieciowa (PLN/kWh)",
+          "price_peak_1": "Cena Strefa 1 (szczyt) (PLN/kWh)",
+          "price_peak_2": "Cena Strefa 2 (pozostałe) (PLN/kWh)",
+          "price_offpeak": "Cena Strefa 3 (pobór) (PLN/kWh)",
+          "network_variable_fee_g13_peak1": "Opłata zmienna sieciowa - strefa 1 (PLN/kWh)",
+          "network_variable_fee_g13_peak2": "Opłata zmienna sieciowa - strefa 2 (PLN/kWh)",
+          "network_variable_fee_g13_offpeak": "Opłata zmienna sieciowa - strefa 3 (PLN/kWh)",
           "hours_peak_1_summer": "Szczyt 1 - LATO",
           "hours_peak_2_summer": "Szczyt 2 - LATO",
           "hours_peak_1_winter": "Szczyt 1 - ZIMA",

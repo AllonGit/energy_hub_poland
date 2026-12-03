@@ -67,13 +67,15 @@
         }
       },
       "g13_config": {
-        "title": "G13 Tariff Configuration (Tauron)",
-        "description": "Enter G13 rates. Peaks 1 and 2 are pre-configured for Summer/Winter but can be edited.",
+        "title": "G13 Tariff Configuration (Enea G13active / Tauron)",
+        "description": "Enter G13 rates. For Enea the zones are applied automatically from the operator's monthly table (Zone 1 = recommended reduction, Zone 2 = remaining hours, Zone 3 = recommended consumption). For other providers the seasonal peak hours can be edited.",
         "data": {
-          "price_peak_1": "Peak 1 price (PLN/kWh)",
-          "price_peak_2": "Peak 2 price (PLN/kWh)",
-          "price_offpeak": "Other (Off-peak) price (PLN/kWh)",
-          "network_variable_fee": "Variable network fee (PLN/kWh)",
+          "price_peak_1": "Zone 1 (peak) price (PLN/kWh)",
+          "price_peak_2": "Zone 2 (middle) price (PLN/kWh)",
+          "price_offpeak": "Zone 3 (off-peak) price (PLN/kWh)",
+          "network_variable_fee_g13_peak1": "Variable network fee - zone 1 (PLN/kWh)",
+          "network_variable_fee_g13_peak2": "Variable network fee - zone 2 (PLN/kWh)",
+          "network_variable_fee_g13_offpeak": "Variable network fee - zone 3 (PLN/kWh)",
           "hours_peak_1_summer": "Peak 1 - SUMMER",
           "hours_peak_2_summer": "Peak 2 - SUMMER",
           "hours_peak_1_winter": "Peak 1 - WINTER",
