@@ -52,7 +52,7 @@ Taryfa dwustrefowa z tanią strefą codziennie w godzinach **22:00–7:00** i **
 * Sensor statusu taryfy (`peak/offpeak`) do automatyzacji.
 
 ### 5. 🌑 Tryb G12n
-Taryfa dwustrefowa z tanią strefą w godzinach **1:00–5:00** i **13:00–15:00** w dni robocze (weekendy i święta całkowicie pozaszczytowe).
+Taryfa dwustrefowa z tanią strefą w godzinach **1:00–5:00** od poniedziałku do soboty (niedziele i święta całkowicie pozaszczytowe).
 * Uwzględnia polski kalendarz świąt ustawowych.
 * Sensor statusu taryfy (`peak/offpeak`) do automatyzacji.
 

@@ -13,6 +13,7 @@ from custom_components.energy_hub_poland.helpers import (
 )
 from custom_components.energy_hub_poland.tariffs import (
     get_current_g12_price,
+    get_current_g12n_price,
     get_current_g12r_price,
     get_current_g12w_price,
 )
@@ -242,3 +243,38 @@ class TestGetCurrentG12rPrice:
             res = get_current_g12r_price(dt, settings)
             assert res.price == 0.80
             assert res.zone == ZONE_PEAK
+
+
+# ============================================================
+# get_current_g12n_price
+# ============================================================
+
+
+class TestG12nPrice:
+    """PGE Dystrybucja tariff, section 2.2.7."""
+
+    SETTINGS = {"price_peak": 0.90, "price_offpeak": 0.45}
+
+    def _zone(self, *args):
+        dt = datetime(*args, tzinfo=WARSAW)
+        return get_current_g12n_price(dt, self.SETTINGS).zone
+
+    def test_weekday_offpeak_only_1_to_5(self):
+        # Wednesday, not a holiday
+        for hour in range(24):
+            expected = ZONE_OFFPEAK if 1 <= hour < 5 else ZONE_PEAK
+            assert self._zone(2026, 9, 30, hour) == expected, hour
+
+    def test_saturday_same_as_weekday(self):
+        for hour in range(24):
+            expected = ZONE_OFFPEAK if 1 <= hour < 5 else ZONE_PEAK
+            assert self._zone(2026, 12, 19, hour) == expected, hour
+
+    def test_sunday_offpeak_all_day(self):
+        for hour in range(24):
+            assert self._zone(2026, 12, 20, hour) == ZONE_OFFPEAK, hour
+
+    def test_holiday_offpeak_all_day(self):
+        # Independence Day, Wednesday
+        for hour in range(24):
+            assert self._zone(2026, 11, 11, hour) == ZONE_OFFPEAK, hour
