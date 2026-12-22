@@ -60,9 +60,11 @@ def get_current_g12r_price(dt: datetime, settings: dict[str, Any]) -> TariffPric
 
 
 def get_current_g12n_price(dt: datetime, settings: dict[str, Any]) -> TariffPrice:
-    if _is_weekend_or_holiday(dt):
+    # PGE Dystrybucja tariff, section 2.2.7: off-peak is 1-5 Monday to Saturday
+    # and all day on Sundays and public holidays. Saturdays are not discounted.
+    if dt.weekday() == 6 or dt.date() in _POLISH_HOLIDAYS:
         return TariffPrice(settings.get("price_offpeak"), ZONE_OFFPEAK)
-    if (1 <= dt.hour < 5) or (13 <= dt.hour < 15):
+    if 1 <= dt.hour < 5:
         return TariffPrice(settings.get("price_offpeak"), ZONE_OFFPEAK)
     return TariffPrice(settings.get("price_peak"), ZONE_PEAK)
 

@@ -104,7 +104,6 @@ ZONE_NETWORK_FEES = {
 PROVIDER_DEFAULTS = {
     PROVIDER_PGE: {
         CONF_HOURS_PEAK: "6-13,15-22",
-        "g12n_hours": "5-13,15-1",
     },
     PROVIDER_TAURON: {
         CONF_HOURS_PEAK: "6-13,15-22",
