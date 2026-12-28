@@ -18,6 +18,7 @@ from custom_components.energy_hub_poland.helpers import (
 from custom_components.energy_hub_poland.tariffs import (
     _ENEA_G13_ZONES,
     get_current_g12_price,
+    get_current_g12n_price,
     get_current_g12r_price,
     get_current_g12w_price,
     get_current_g13_price,
