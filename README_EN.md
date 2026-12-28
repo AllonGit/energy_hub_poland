@@ -50,7 +50,7 @@ Two-zone tariff with off-peak hours every day from **22:00–7:00** and **13:00�
 * Tariff status sensor (`peak/offpeak` zone) for automations.
 
 ### 5. 🌑 G12n Mode
-Two-zone tariff with off-peak hours from **1:00–5:00** and **13:00–15:00** on working days (weekends and holidays are fully off-peak).
+Two-zone tariff with off-peak hours from **1:00–5:00** Monday to Saturday (Sundays and holidays are fully off-peak).
 * Accounts for the Polish statutory holiday calendar.
 * Tariff status sensor (`peak/offpeak` zone) for automations.
 

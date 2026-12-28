@@ -104,7 +104,7 @@ ZONE_NETWORK_FEES = {
 PROVIDER_DEFAULTS = {
     PROVIDER_PGE: {
         CONF_HOURS_PEAK: "6-13,15-22",
-        "g12n_hours": "5-13,15-1",
+        CONF_HOURS_PEAK_SUMMER: "6-15,17-22",
     },
     PROVIDER_TAURON: {
         CONF_HOURS_PEAK: "6-13,15-22",
@@ -431,12 +431,14 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
             ),
         )
 
-    def _get_default_hours(self) -> str:
-        """Get default peak hours based on selected provider."""
+    def _get_default_hours(self, *, summer: bool = False) -> str:
+        """Get default peak hours based on selected provider and season."""
         provider = self.config_data.get(CONF_PROVIDER, PROVIDER_CUSTOM)
-        return PROVIDER_DEFAULTS.get(provider, {}).get(  # type: ignore
-            CONF_HOURS_PEAK, DEFAULT_G12_PEAK_HOURS
-        )
+        defaults = PROVIDER_DEFAULTS.get(provider, {})
+        hours = defaults.get(CONF_HOURS_PEAK, DEFAULT_G12_PEAK_HOURS)
+        if summer:
+            return defaults.get(CONF_HOURS_PEAK_SUMMER, hours)  # type: ignore
+        return hours  # type: ignore
 
     async def async_step_g12_config(
         self, user_input: dict[str, Any] | None = None
@@ -476,7 +478,10 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
                     ): vol.All(vol.Coerce(float), vol.Range(min=0)),
                     vol.Required(
                         CONF_HOURS_PEAK_SUMMER,
-                        default=s.get(CONF_HOURS_PEAK_SUMMER, default_hours),
+                        default=s.get(
+                            CONF_HOURS_PEAK_SUMMER,
+                            self._get_default_hours(summer=True),
+                        ),
                     ): str,
                     vol.Required(
                         CONF_HOURS_PEAK_WINTER,
@@ -525,7 +530,10 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
                     ): vol.All(vol.Coerce(float), vol.Range(min=0)),
                     vol.Required(
                         CONF_HOURS_PEAK_SUMMER,
-                        default=s.get(CONF_HOURS_PEAK_SUMMER, default_hours),
+                        default=s.get(
+                            CONF_HOURS_PEAK_SUMMER,
+                            self._get_default_hours(summer=True),
+                        ),
                     ): str,
                     vol.Required(
                         CONF_HOURS_PEAK_WINTER,

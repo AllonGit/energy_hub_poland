@@ -1,8 +1,14 @@
 """Tests for config_flow validation functions."""
 
 from custom_components.energy_hub_poland.config_flow import (
+    EnergyHubPolandConfigFlow,
     validate_entity_id,
     validate_hour_format,
+)
+from custom_components.energy_hub_poland.const import (
+    CONF_PROVIDER,
+    PROVIDER_PGE,
+    PROVIDER_TAURON,
 )
 
 # ============================================================
@@ -75,3 +81,23 @@ class TestValidateEntityId:
 
     def test_other_domain(self):
         assert validate_entity_id("switch.lamp") is False
+
+
+# ============================================================
+# _get_default_hours
+# ============================================================
+
+
+class TestDefaultPeakHours:
+    def _hours(self, provider, *, summer):
+        flow = EnergyHubPolandConfigFlow()
+        flow.config_data = {CONF_PROVIDER: provider}
+        return flow._get_default_hours(summer=summer)
+
+    def test_pge_has_separate_summer_hours(self):
+        # PGE Dystrybucja tariff, sections 2.2.6 (G12) and 2.2.8 (G12w)
+        assert self._hours(PROVIDER_PGE, summer=True) == "6-15,17-22"
+        assert self._hours(PROVIDER_PGE, summer=False) == "6-13,15-22"
+
+    def test_provider_without_summer_hours_uses_common_default(self):
+        assert self._hours(PROVIDER_TAURON, summer=True) == "6-13,15-22"
