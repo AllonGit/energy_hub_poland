@@ -64,6 +64,11 @@ Najpotężniejsza funkcja integracji.
 * Wymaga podłączenia licznika energii (encja `kWh`, typ `total_increasing`).
 * Możliwość wyboru aktywnych taryf do porównania w opcjach integracji.
 
+### Taryfa G13
+* **Enea (G13active):** strefy godzinowe wyliczane automatycznie wg miesięcznej tabeli operatora (3 strefy: zalecanego ograniczania, pozostałe godziny doby, zalecanego poboru) – obowiązuje 7 dni w tygodniu. Mapowanie na ceny: **zalecanego ograniczania → Strefa 1**, **pozostałe godziny → Strefa 2**, **zalecanego poboru → Strefa 3**.
+* **Tauron i pozostali:** model sezonowy (lato/zima) z edytowalnymi godzinami szczytów 1 i 2; weekendy i święta liczone jako strefa tania.
+* **Okres ważności tabeli:** zakodowana tabela miesięczna odpowiada tarcie dystrybucyjnej Enea Operator, pkt 2.2.11 (edycja 2026). Po każdej zmianie taryfy przez operatora wartości wymagają weryfikacji i ewentualnej aktualizacji w `tariffs.py` (`_ENEA_G13_ZONES`).
+
 ---
 
 ## 🚀 Instalacja

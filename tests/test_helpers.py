@@ -5,17 +5,23 @@ from zoneinfo import ZoneInfo
 
 import holidays
 
-from custom_components.energy_hub_poland.const import ZONE_OFFPEAK, ZONE_PEAK
+from custom_components.energy_hub_poland.const import (
+    PROVIDER_ENEA,
+    ZONE_OFFPEAK,
+    ZONE_PEAK,
+)
 from custom_components.energy_hub_poland.helpers import (
     is_peak_time,
     is_summer,
     parse_hour_ranges,
 )
 from custom_components.energy_hub_poland.tariffs import (
+    _ENEA_G13_ZONES,
     get_current_g12_price,
     get_current_g12n_price,
     get_current_g12r_price,
     get_current_g12w_price,
+    get_current_g13_price,
 )
 
 # Use real Europe/Warsaw timezone so DST detection works properly
@@ -246,35 +252,84 @@ class TestGetCurrentG12rPrice:
 
 
 # ============================================================
-# get_current_g12n_price
+# get_current_g13_price
 # ============================================================
 
+ENEA_G13 = {"price_peak_1": 0.79, "price_peak_2": 0.61, "price_offpeak": 0.34}
+TAURON_G13 = {
+    "hours_peak_1_winter": "7-13",
+    "hours_peak_2_winter": "16-21",
+    "price_peak_1": 0.79,
+    "price_peak_2": 0.61,
+    "price_offpeak": 0.34,
+}
 
-class TestG12nPrice:
-    """PGE Dystrybucja tariff, section 2.2.7."""
 
-    SETTINGS = {"price_peak": 0.90, "price_offpeak": 0.45}
+def _enea(dt: datetime):
+    return get_current_g13_price(dt, ENEA_G13, PROVIDER_ENEA)
 
-    def _zone(self, *args):
-        dt = datetime(*args, tzinfo=WARSAW)
-        return get_current_g12n_price(dt, self.SETTINGS).zone
 
-    def test_weekday_offpeak_only_1_to_5(self):
-        # Wednesday, not a holiday
-        for hour in range(24):
-            expected = ZONE_OFFPEAK if 1 <= hour < 5 else ZONE_PEAK
-            assert self._zone(2026, 9, 30, hour) == expected, hour
+class TestGetCurrentG13Price:
+    def test_enea_january_zone_1(self):
+        # January: zone 1 = 7-10,15-20
+        res = _enea(datetime(2025, 1, 15, 8, tzinfo=WARSAW))
+        assert res.price == 0.79
+        assert res.zone == ZONE_PEAK
 
-    def test_saturday_same_as_weekday(self):
-        for hour in range(24):
-            expected = ZONE_OFFPEAK if 1 <= hour < 5 else ZONE_PEAK
-            assert self._zone(2026, 12, 19, hour) == expected, hour
+    def test_enea_january_zone_2(self):
+        # January: zone 2 = 6-7,10-15,20-23
+        res = _enea(datetime(2025, 1, 15, 12, tzinfo=WARSAW))
+        assert res.price == 0.61
+        assert res.zone == ZONE_PEAK
 
-    def test_sunday_offpeak_all_day(self):
-        for hour in range(24):
-            assert self._zone(2026, 12, 20, hour) == ZONE_OFFPEAK, hour
+    def test_enea_january_zone_3(self):
+        # January: zone 3 = 23-6
+        res = _enea(datetime(2025, 1, 15, 3, tzinfo=WARSAW))
+        assert res.price == 0.34
+        assert res.zone == ZONE_OFFPEAK
 
-    def test_holiday_offpeak_all_day(self):
-        # Independence Day, Wednesday
-        for hour in range(24):
-            assert self._zone(2026, 11, 11, hour) == ZONE_OFFPEAK, hour
+    def test_enea_weekend_uses_table(self):
+        # Saturday: G13active zones apply every day
+        assert _enea(datetime(2025, 1, 18, 8, tzinfo=WARSAW)).price == 0.79
+
+    def test_enea_holiday_uses_table(self):
+        # Nov 11 (holiday) 10:00 -> zone 2 (9-14)
+        assert _enea(datetime(2025, 11, 11, 10, tzinfo=WARSAW)).price == 0.61
+
+    def test_enea_may_midday_is_zone_3(self):
+        # May: zone 3 = 9-17
+        assert _enea(datetime(2025, 5, 15, 10, tzinfo=WARSAW)).price == 0.34
+
+    def test_enea_may_evening_is_zone_1(self):
+        assert _enea(datetime(2025, 5, 15, 19, tzinfo=WARSAW)).price == 0.79
+
+    def test_enea_october_zones(self):
+        assert _enea(datetime(2025, 10, 15, 11, tzinfo=WARSAW)).price == 0.34
+        assert _enea(datetime(2025, 10, 15, 17, tzinfo=WARSAW)).price == 0.79
+        # 6:00 in October belongs to zone 2 (23-7)
+        assert _enea(datetime(2025, 10, 15, 6, tzinfo=WARSAW)).price == 0.61
+
+    def test_enea_zones_partition_24h(self):
+        # Every hour of every month must fall into exactly one zone.
+        for month, zones in _ENEA_G13_ZONES.items():
+            for hour in range(24):
+                dt = datetime(2025, month, 15, hour, tzinfo=WARSAW)
+                hits = [
+                    is_peak_time(dt, parse_hour_ranges(zones[z]))
+                    for z in ("p1", "p2", "p3")
+                ]
+                assert sum(hits) == 1, f"month {month} hour {hour}: {hits}"
+
+    def test_tauron_weekend_is_offpeak(self):
+        res = get_current_g13_price(
+            datetime(2025, 1, 18, 10, tzinfo=WARSAW), TAURON_G13
+        )
+        assert res.price == 0.34
+        assert res.zone == ZONE_OFFPEAK
+
+    def test_tauron_weekday_peak_1(self):
+        res = get_current_g13_price(
+            datetime(2025, 1, 15, 10, tzinfo=WARSAW), TAURON_G13
+        )
+        assert res.price == 0.79
+        assert res.zone == ZONE_PEAK

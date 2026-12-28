@@ -35,6 +35,7 @@ from .const import (
     CONF_NETWORK_VARIABLE_FEE_G13_PEAK2,
     CONF_OPERATION_MODE,
     CONF_PRICE_UNIT,
+    CONF_PROVIDER,
     CONF_SENSOR_TYPE,
     CONF_VAT_RATE,
     DOMAIN,
@@ -45,6 +46,7 @@ from .const import (
     MODE_G12N,
     MODE_G12R,
     MODE_G12W,
+    PROVIDER_CUSTOM,
     SENSOR_TYPE_DAILY,
     SENSOR_TYPE_TOTAL_INCREASING,
     STATUS_CHEAP,
@@ -268,7 +270,11 @@ class EnergyHubSensorEntity(EnergyHubBaseEntity, SensorEntity):
             res = get_current_g12n_price(poland_now, settings)
             return res.price, res.zone
         if tariff == "g13":
-            res = get_current_g13_price(poland_now, settings)
+            res = get_current_g13_price(
+                poland_now,
+                settings,
+                self._config.get(CONF_PROVIDER, PROVIDER_CUSTOM),
+            )
             return res.price, res.zone
         return None, None
 
