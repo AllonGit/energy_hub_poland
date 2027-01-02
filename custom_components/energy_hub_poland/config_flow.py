@@ -194,10 +194,12 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
                         SelectSelectorConfig(
                             options=[
                                 MODE_DYNAMIC,
+                                MODE_G11,
                                 MODE_G12,
                                 MODE_G12W,
                                 MODE_G12R,
                                 MODE_G12N,
+                                MODE_G13,
                                 MODE_COMPARISON,
                             ],
                             mode=SelectSelectorMode.DROPDOWN,
@@ -218,6 +220,8 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
 
             if mode == MODE_DYNAMIC:
                 return await self.async_step_network_fees_config()
+            if mode == MODE_G11:
+                return await self.async_step_g11_config()
             if mode == MODE_G12:
                 return await self.async_step_g12_config()
             if mode == MODE_G12W:
@@ -226,6 +230,8 @@ class EnergyHubPolandConfigFlow(config_entries.ConfigFlow, domain="energy_hub_po
                 return await self.async_step_g12r_config()
             if mode == MODE_G12N:
                 return await self.async_step_g12n_config()
+            if mode == MODE_G13:
+                return await self.async_step_g13_config()
             if mode == MODE_COMPARISON:
                 return await self.async_step_tariff_selection()
 

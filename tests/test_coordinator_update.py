@@ -128,6 +128,7 @@ class TestMonthlyCostReset:
 
         assert coord.costs["g11"] == 0.0
         assert coord.last_reset == datetime(2025, 2, 1, tzinfo=WARSAW)
+        assert coord.cost_history["2025-01"]["costs"]["g11"] == 42.0
 
     @pytest.mark.asyncio
     async def test_reset_missed_on_first_still_fires_later(self):

@@ -23,7 +23,7 @@ Unikalną cechą jest **Tryb Porównania**, który analizuje Twoje zużycie i po
 
 ## 🌟 Możliwości i Tryby Pracy
 
-Integracja obsługuje sześć głównych trybów operacyjnych:
+Integracja obsługuje osiem głównych trybów operacyjnych:
 
 ### 1. 📉 Tryb Dynamiczny (RCE)
 Pobiera godzinowe stawki rynkowe bezpośrednio z PSE/TGE.
@@ -33,30 +33,40 @@ Pobiera godzinowe stawki rynkowe bezpośrednio z PSE/TGE.
 * Opcjonalne automatyczne doliczanie **23% VAT**.
 * Dostarcza dodatkowe sensory praktyczne: status ceny (`cheap/normal/expensive`), najlepszą godzinę uruchomienia obciążenia oraz potencjał oszczędności.
 
-### 2. 🏠 Tryb G12
+### 2. 🏠 Tryb G11
+Stała taryfa jednostrefowa z ceną energii wprowadzoną przez użytkownika.
+* Umożliwia doliczenie zmiennej opłaty sieciowej i VAT.
+
+### 3. 🏠 Tryb G12
 Klasyczna taryfa dwustrefowa zdefiniowana przez użytkownika.
 * Możliwość ręcznego wprowadzania godzin szczytowych (np. `6-13,15-22`).
 * Śledzenie kosztów w strefie drogiej i taniej.
 * Sensor statusu taryfy (`peak/offpeak` – strefa szczytowa / pozaszczytowa) do automatyzacji.
 
-### 3. 🏖️ Tryb G12w (Weekendowy)
+### 4. 🏖️ Tryb G12w (Weekendowy)
 Rozszerzona taryfa dwustrefowa, uwzględniająca polski kalendarz świąt.
 * Automatycznie traktuje **soboty, niedziele oraz polskie święta ustawowe** jako strefę pozaszczytową (tanią).
 * Wykorzystuje bibliotekę `holidays` do precyzyjnego wykrywania dni wolnych od pracy w Polsce.
 * Sensor statusu taryfy (`peak/offpeak` – strefa szczytowa / pozaszczytowa) do automatyzacji.
 
-### 4. 🌙 Tryb G12r
+### 5. 🌙 Tryb G12r
 Taryfa dwustrefowa z tanią strefą codziennie w godzinach **22:00–7:00** i **13:00–16:00**.
 * Używa tego samego harmonogramu przez cały tydzień, również w weekendy i święta.
 * Pozwala skonfigurować stawki szczytową i pozaszczytową oraz zmienną opłatę sieciową.
 * Sensor statusu taryfy (`peak/offpeak`) do automatyzacji.
 
-### 5. 🌑 Tryb G12n
+### 6. 🌑 Tryb G12n
 Taryfa dwustrefowa z tanią strefą w godzinach **1:00–5:00** od poniedziałku do soboty (niedziele i święta całkowicie pozaszczytowe).
 * Uwzględnia polski kalendarz świąt ustawowych.
 * Sensor statusu taryfy (`peak/offpeak`) do automatyzacji.
 
-### 6. 📊 Tryb Porównania (Eksperymentalny)
+### 7. 🔺 Tryb G13
+Trzystrefowa taryfa dostosowana do operatora.
+* **Enea G13active:** automatyczna miesięczna tabela godzinowa dla 7 dni w tygodniu.
+* **Tauron i inni operatorzy:** model letnio-zimowy z dwoma strefami szczytowymi.
+* Sensor bieżącej ceny i strefy, tak jak w pozostałych taryfach strefowych.
+
+### 8. 📊 Tryb Porównania (Eksperymentalny)
 Najpotężniejsza funkcja integracji.
 * Oblicza koszty zużycia energii dla **wszystkich obsługiwanych taryf jednocześnie** w czasie rzeczywistym.
 * Uwzględnia zdefiniowane opłaty sieciowe, pozwalając na realne porównanie kosztów "z rachunku".
@@ -67,7 +77,7 @@ Najpotężniejsza funkcja integracji.
 ### Taryfa G13
 * **Enea (G13active):** strefy godzinowe wyliczane automatycznie wg miesięcznej tabeli operatora (3 strefy: zalecanego ograniczania, pozostałe godziny doby, zalecanego poboru) – obowiązuje 7 dni w tygodniu. Mapowanie na ceny: **zalecanego ograniczania → Strefa 1**, **pozostałe godziny → Strefa 2**, **zalecanego poboru → Strefa 3**.
 * **Tauron i pozostali:** model sezonowy (lato/zima) z edytowalnymi godzinami szczytów 1 i 2; weekendy i święta liczone jako strefa tania.
-* **Okres ważności tabeli:** zakodowana tabela miesięczna odpowiada tarcie dystrybucyjnej Enea Operator, pkt 2.2.11 (edycja 2026). Po każdej zmianie taryfy przez operatora wartości wymagają weryfikacji i ewentualnej aktualizacji w `tariffs.py` (`_ENEA_G13_ZONES`).
+* **Okres ważności tabeli:** zakodowana tabela miesięczna odpowiada taryfie dystrybucyjnej Enea Operator, pkt 2.2.11 (edycja 2026). Po każdej zmianie taryfy przez operatora wartości wymagają weryfikacji i ewentualnej aktualizacji w `tariffs.py` (`_ENEA_G13_ZONES`).
 
 ---
 
@@ -90,6 +100,17 @@ Najpotężniejsza funkcja integracji.
 ---
 
 ### 🆕 Co nowego
+
+#### Beta 2.0.0b1
+
+* **Jednolity silnik taryf** – G11, G12, G12w, G12r, G12n i G13 korzystają z wspólnego punktu wyliczania ceny i strefy.
+* **Bezpośredni tryb G13** – G13 można skonfigurować jako osobny tryb pracy, nie tylko w porównaniu.
+* **Najlepszy 2-godzinny blok** – nowy sensor wskazuje najtańszy ciągły blok uruchomienia obciążenia.
+* **Okno optymalnego zużycia** – binarny sensor automatycznie włącza się w najtańszym 2-godzinnym bloku.
+* **Prognoza kosztu miesiąca** – ranking taryf, koszt dotychczasowy i projekcja do końca miesiąca.
+* **Tryb G11** – stałą taryfę G11 można teraz skonfigurować jako osobny tryb pracy.
+* **Historia kosztów miesięcznych** – coordinator zapisuje koszt i rozbicie poprzednich miesięcy w cache Home Assistant.
+* **Najtańszy koszt taryfy** – nowy sensor porównawczy pokazuje bieżący minimalny koszt oraz historię miesięcy.
 
 Najnowsze aktualizacje rozszerzają integrację o:
 

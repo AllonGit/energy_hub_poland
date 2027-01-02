@@ -23,7 +23,7 @@ A unique feature is the **Comparison Mode**, which analyzes your consumption pat
 
 ## 🌟 Features and Operation Modes
 
-The integration supports six main operational modes:
+The integration supports eight main operational modes:
 
 ### 1. 📉 Dynamic Mode (RCE)
 Fetches hourly market rates directly from PSE/TGE (Polish Power Exchange).
@@ -31,30 +31,40 @@ Fetches hourly market rates directly from PSE/TGE (Polish Power Exchange).
 * Displays net prices (excluding VAT and distribution fees).
 * Includes practical sensors such as price status (`cheap/normal/expensive`), the best hour to run a load, and savings potential.
 
-### 2. 🏠 G12 Mode
+### 2. 🏠 G11 Mode
+Single-zone flat tariff with an energy price configured by the user.
+* Supports an additional variable network fee and VAT.
+
+### 3. 🏠 G12 Mode
 Classic Time-of-Use (ToU) tariff defined by the user.
 * Allows manual entry of peak hours ranges (e.g., `6-13,15-22`).
 * Tracks costs separately for peak and off-peak zones.
 * Tariff status sensor (`peak/offpeak` zone) for automations.
 
-### 3. 🏖️ G12w Mode (Weekend)
+### 4. 🏖️ G12w Mode (Weekend)
 Extended ToU tariff that accounts for the Polish holiday calendar.
 * Automatically treats **Saturdays, Sundays, and Polish statutory holidays** as off-peak zones.
 * Uses the `holidays` library for precise detection of non-working days in Poland.
 * Tariff status sensor (`peak/offpeak` zone) for automations.
 
-### 4. 🌙 G12r Mode
+### 5. 🌙 G12r Mode
 Two-zone tariff with off-peak hours every day from **22:00–7:00** and **13:00–16:00**.
 * Uses the same schedule throughout the week, including weekends and holidays.
 * Allows configuration of peak and off-peak rates and the variable network fee.
 * Tariff status sensor (`peak/offpeak` zone) for automations.
 
-### 5. 🌑 G12n Mode
+### 6. 🌑 G12n Mode
 Two-zone tariff with off-peak hours from **1:00–5:00** Monday to Saturday (Sundays and holidays are fully off-peak).
 * Accounts for the Polish statutory holiday calendar.
 * Tariff status sensor (`peak/offpeak` zone) for automations.
 
-### 6. 📊 Comparison Mode (Experimental)
+### 7. 🔺 G13 Mode
+Three-zone tariff adapted to the selected provider.
+* **Enea G13active:** automatic monthly hourly table for all seven days.
+* **Tauron and other providers:** summer/winter model with two peak zones.
+* Current-price and tariff-zone sensors.
+
+### 8. 📊 Comparison Mode (Experimental)
 The integration's most powerful feature.
 * Calculates energy costs for **all supported tariffs simultaneously** in real-time.
 * Indicates potential savings if you were to switch tariffs.
@@ -64,6 +74,17 @@ The integration's most powerful feature.
 ---
 
 ### 🆕 What's New
+
+#### Beta 2.0.0b1
+
+* **Unified tariff engine** – G11, G12, G12w, G12r, G12n and G13 share one price and zone calculation entry point.
+* **Direct G13 mode** – G13 can be configured as a standalone operation mode.
+* **Best 2-hour usage block** – a new sensor identifies the cheapest continuous load window.
+* **Monthly cost history** – the coordinator persists cost totals and breakdowns for previous months.
+* **Cheapest monthly tariff cost** – a comparison sensor exposes current minimum cost and monthly history.
+* **Optimal usage window** – a binary sensor activates during the cheapest 2-hour dynamic-price block.
+* **Monthly cost projection** – tariff ranking, month-to-date costs and projected month-end totals.
+* **G11 mode** – G11 can now be configured as a direct operation mode.
 
 Recent updates add:
 

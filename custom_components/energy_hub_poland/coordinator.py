@@ -73,6 +73,7 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
             tariff: {"energy": 0.0, "variable_fee": 0.0, "vat": 0.0, "total": 0.0}
             for tariff in ["dynamic", "g11", "g12", "g12w", "g12r", "g12n", "g13"]
         }
+        self.cost_history: dict[str, dict[str, Any]] = {}
         # Accumulation starts now; _load_cache restores a persisted value.
         self.last_reset: datetime = dt_util.now().replace(microsecond=0)
         self.data = self._build_data_payload()
@@ -117,6 +118,8 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
                     "g13",
                 ]
             }
+        if not hasattr(self, "cost_history") or self.cost_history is None:
+            self.cost_history = {}
         if not hasattr(self, "last_reset") or self.last_reset is None:
             self.last_reset = dt_util.now().replace(microsecond=0)
         if not hasattr(self, "_internal_data") or self._internal_data is None:
@@ -150,6 +153,7 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
             "tomorrow": internal_data.get("tomorrow"),
             "costs": getattr(self, "costs", {}),
             "cost_breakdown": getattr(self, "cost_breakdown", {}),
+            "cost_history": getattr(self, "cost_history", {}),
             "last_reset": getattr(self, "last_reset", None),
             "load_actual": internal_data.get("load_actual"),
             "load_fcst": internal_data.get("load_fcst"),
@@ -368,6 +372,7 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
 
         self.data["costs"] = self.costs
         self.data["cost_breakdown"] = self.cost_breakdown
+        self.data["cost_history"] = self.cost_history
         # Local accounting changes must not postpone the next API poll.
         self.async_update_listeners()
         self.hass.async_create_task(self._save_cache())
@@ -433,6 +438,16 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
             last_reset_poland.month,
         ):
             _LOGGER.info("Monthly cost reset triggered")
+            previous_month = last_reset_poland.strftime("%Y-%m")
+            if any(value > 0 for value in self.costs.values()):
+                self.cost_history[previous_month] = {
+                    "costs": dict(self.costs),
+                    "breakdown": {
+                        tariff: dict(values)
+                        for tariff, values in self.cost_breakdown.items()
+                    },
+                }
+                self.cost_history = dict(sorted(self.cost_history.items())[-24:])
             self.costs = dict.fromkeys(self.costs, 0.0)
 
             # Reset cost_breakdown for each known tariff to avoid accumulation
@@ -505,6 +520,7 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
             "tomorrow": self._internal_data["tomorrow"],
             "costs": self.costs,
             "cost_breakdown": self.cost_breakdown,
+            "cost_history": self.cost_history,
             "last_reset": self.last_reset,
             "load_actual": self._internal_data.get("load_actual"),
             "load_fcst": self._internal_data.get("load_fcst"),
@@ -604,6 +620,9 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
                                 if kk in self.cost_breakdown[tariff]
                             }
                         )
+                if saved_history := cached.get("cost_history"):
+                    if isinstance(saved_history, dict):
+                        self.cost_history = saved_history
                 if last_reset := cached.get("last_reset"):
                     self.last_reset = (
                         dt_util.parse_datetime(last_reset) or self.last_reset
@@ -622,6 +641,7 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
                     "tomorrow": self._internal_data["tomorrow"],
                     "costs": self.costs,
                     "cost_breakdown": self.cost_breakdown,
+                    "cost_history": self.cost_history,
                     "last_reset": self.last_reset,
                     "load_actual": self._internal_data["load_actual"],
                     "load_fcst": self._internal_data["load_fcst"],
@@ -660,6 +680,7 @@ class EnergyHubDataCoordinator(DataUpdateCoordinator):
                 "api_connected": self.api_connected,
                 "costs": self.costs,
                 "cost_breakdown": self.cost_breakdown,
+                "cost_history": self.cost_history,
                 "last_reset": self.last_reset.isoformat() if self.last_reset else None,
                 "data_status": self.data_status,
                 "last_error": self.last_error_message,

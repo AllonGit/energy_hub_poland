@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Wybierz tryb pracy - Energy Hub",
-        "description": "Wybierz sposób działania integracji:\n- **Taryfa Dynamiczna (RCE):** Monitorowanie cen rynkowych.\n- **Wirtualna Taryfa G12/G12w/G12r:** Symulacja kosztów dla taryf stałych.\n- **Tryb Porównawczy:** Porównanie wszystkich taryf (G11, G12, G12w, G12r, G12n, G13).",
+        "description": "Wybierz sposób działania integracji:\n- **Taryfa Dynamiczna (RCE):** Monitorowanie cen rynkowych.\n- **Taryfa G11:** Symulacja kosztów dla skonfigurowanej stałej stawki.\n- **Wirtualne taryfy G12/G12w/G12r/G12n/G13:** Symulacja kosztów dla taryf skonfigurowanych przez użytkownika.\n- **Tryb Porównawczy:** Porównanie wszystkich taryf (dynamiczna, G11, G12, G12w, G12r, G12n, G13).",
         "data": {
           "operation_mode": "Tryb pracy"
         }
@@ -189,9 +189,12 @@
     "operation_mode": {
       "options": {
         "dynamic": "Taryfa Dynamiczna (RCE)",
+        "g11": "Wirtualna Taryfa G11",
         "g12": "Wirtualna Taryfa G12",
         "g12w": "Wirtualna Taryfa G12w",
         "g12r": "Wirtualna Taryfa G12r",
+        "g12n": "Wirtualna Taryfa G12n",
+        "g13": "Wirtualna Taryfa G13",
         "comparison": "Tryb Porównawczy (wszystkie taryfy)"
       }
     },
@@ -278,6 +281,15 @@
       },
       "savings_potential": {
         "name": "Potencjalne oszczędności"
+      },
+      "optimal_usage_block": {
+        "name": "Najlepszy 2-godzinny blok zużycia"
+      },
+      "cost_history": {
+        "name": "Najtańszy miesięczny koszt taryfy"
+      },
+      "monthly_projection": {
+        "name": "Prognozowany najtańszy koszt miesięczny"
       },
       "current_price_dynamic": {
         "name": "Aktualna cena DYNAMICZNA",
@@ -432,6 +444,9 @@
       },
       "negative_price": {
         "name": "Ceny ujemne"
+      },
+      "optimal_usage_window": {
+        "name": "Okno optymalnego zużycia"
       }
     }
   }

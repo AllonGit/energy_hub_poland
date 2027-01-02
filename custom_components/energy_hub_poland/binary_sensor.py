@@ -24,6 +24,7 @@ from .const import (
 )
 from .coordinator import EnergyHubDataCoordinator
 from .entity import EnergyHubEntity as EnergyHubBaseEntity
+from .tariffs import find_optimal_usage_block
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -46,8 +47,40 @@ async def async_setup_entry(
     if mode == MODE_DYNAMIC:
         entities.append(PriceSpikeBinarySensor(coordinator, entry))
         entities.append(NegativePriceBinarySensor(coordinator, entry))
+        entities.append(OptimalUsageWindowBinarySensor(coordinator, entry))
 
     async_add_entities(entities, update_before_add=True)
+
+
+class OptimalUsageWindowBinarySensor(EnergyHubBaseEntity, BinarySensorEntity):
+    """Binary sensor that is ON inside the cheapest 2-hour dynamic-price block."""
+
+    def __init__(
+        self, coordinator: EnergyHubDataCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the optimal usage window sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_translation_key = "optimal_usage_window"
+        self._attr_unique_id = f"optimal_usage_window_{entry.entry_id}"
+        self._attr_icon = "mdi:calendar-check"
+
+    @property
+    def is_on(self) -> bool:
+        """Return true while the current Poland hour belongs to the cheapest block."""
+        if not self.coordinator.data:
+            return False
+        today = self.coordinator.data.get("today") or {}
+        now = dt_util.now().astimezone(ZoneInfo("Europe/Warsaw"))
+        candidate_hours = {
+            hour: price for hour, price in today.items() if hour >= now.hour
+        }
+        if not candidate_hours:
+            return False
+        result = find_optimal_usage_block(candidate_hours, duration_hours=2)
+        if result is None:
+            return False
+        block, _ = result
+        return now.hour in block
 
 
 class ApiStatusBinarySensor(EnergyHubBaseEntity, BinarySensorEntity):

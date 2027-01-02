@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from custom_components.energy_hub_poland.binary_sensor import (
     ApiStatusBinarySensor,
+    OptimalUsageWindowBinarySensor,
     PriceSpikeBinarySensor,
 )
 from tests.common import ENTRY_ID, SAMPLE_PRICES_TODAY
@@ -128,6 +129,36 @@ class TestPriceSpikeBinarySensor:
             "custom_components.energy_hub_poland.binary_sensor.dt_util"
         ) as mock_dt:
             mock_dt.now.return_value = datetime(2025, 1, 15, 10, 0, 0, tzinfo=CET)
+            assert sensor.is_on is False
+
+
+class TestOptimalUsageWindowBinarySensor:
+    def test_inside_cheapest_block(self):
+        coord = MagicMock()
+        coord.data = {"today": {10: 0.90, 11: 0.20, 12: 0.25, 13: 0.80}}
+        sensor = OptimalUsageWindowBinarySensor.__new__(OptimalUsageWindowBinarySensor)
+        sensor.coordinator = coord
+
+        with patch(
+            "custom_components.energy_hub_poland.binary_sensor.dt_util"
+        ) as mock_dt:
+            mock_dt.now.return_value = datetime(
+                2025, 1, 15, 11, 0, 0, tzinfo=timezone(timedelta(hours=1))
+            )
+            assert sensor.is_on is True
+
+    def test_outside_cheapest_block(self):
+        coord = MagicMock()
+        coord.data = {"today": {10: 0.90, 11: 0.20, 12: 0.25, 13: 0.80}}
+        sensor = OptimalUsageWindowBinarySensor.__new__(OptimalUsageWindowBinarySensor)
+        sensor.coordinator = coord
+
+        with patch(
+            "custom_components.energy_hub_poland.binary_sensor.dt_util"
+        ) as mock_dt:
+            mock_dt.now.return_value = datetime(
+                2025, 1, 15, 13, 0, 0, tzinfo=timezone(timedelta(hours=1))
+            )
             assert sensor.is_on is False
 
 

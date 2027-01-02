@@ -33,6 +33,9 @@ class TariffPrice(NamedTuple):
     zone: str | None = None
 
 
+SUPPORTED_TARIFFS = ("dynamic", "g11", "g12", "g12w", "g12r", "g12n", "g13")
+
+
 def _is_weekend_or_holiday(dt: datetime) -> bool:
     return dt.weekday() >= 5 or dt.date() in _POLISH_HOLIDAYS
 
@@ -134,3 +137,53 @@ def get_current_g13_price(
     if is_peak_time(dt, p2_hours):
         return TariffPrice(settings.get("price_peak_2"), ZONE_PEAK)
     return TariffPrice(settings.get("price_offpeak"), ZONE_OFFPEAK)
+
+
+def get_tariff_price(
+    dt: datetime,
+    tariff: str,
+    settings: dict[str, Any],
+    provider: str = PROVIDER_CUSTOM,
+    dynamic_price: float | None = None,
+) -> TariffPrice:
+    """Return the current price and zone through one tariff-aware entry point."""
+    if tariff == "dynamic":
+        return TariffPrice(dynamic_price)
+    if tariff == "g11":
+        return TariffPrice(get_current_g11_price(settings))
+    if tariff == "g12":
+        return get_current_g12_price(dt, settings)
+    if tariff == "g12w":
+        return get_current_g12w_price(dt, settings)
+    if tariff == "g12r":
+        return get_current_g12r_price(dt, settings)
+    if tariff == "g12n":
+        return get_current_g12n_price(dt, settings)
+    if tariff == "g13":
+        return get_current_g13_price(dt, settings, provider)
+    return TariffPrice(None)
+
+
+def find_optimal_usage_block(
+    prices: dict[int, float],
+    duration_hours: int = 2,
+) -> tuple[list[int], float] | None:
+    """Find the lowest-average continuous block of hourly prices."""
+    if duration_hours < 1 or len(prices) < duration_hours:
+        return None
+
+    hours = sorted(prices)
+    best_hours: list[int] | None = None
+    best_average: float | None = None
+    for index in range(len(hours) - duration_hours + 1):
+        block = hours[index : index + duration_hours]
+        if block[-1] - block[0] != duration_hours - 1:
+            continue
+        average = sum(prices[hour] for hour in block) / duration_hours
+        if best_average is None or average < best_average:
+            best_average = average
+            best_hours = block
+
+    if best_hours is None or best_average is None:
+        return None
+    return best_hours, round(best_average, 6)

@@ -38,6 +38,7 @@ from custom_components.energy_hub_poland.sensor import (
     EnergyConsumerEntity,
     LowestPriceHourSensor,
     MinMaxPriceSensor,
+    MonthlyProjectionSensor,
     PriceStatusSensor,
     SavingsPotentialSensor,
     TariffCostSensor,
@@ -717,6 +718,24 @@ class TestTariffCostSensorRestore:
 
         assert sensor.coordinator.costs["g11"] == 0.0
         sensor.coordinator.async_set_updated_data.assert_not_called()
+
+
+def test_monthly_projection_ranks_and_projects_costs():
+    sensor = MonthlyProjectionSensor.__new__(MonthlyProjectionSensor)
+    sensor._config = {"enabled_tariffs": ["g11", "g12", "dynamic"]}
+    sensor.coordinator = MagicMock()
+    sensor.coordinator.data = {
+        "costs": {"g11": 60.0, "g12": 45.0, "dynamic": 90.0, "g13": 1.0}
+    }
+
+    with patch.object(sensor_module.dt_util, "now", return_value=OCT_15_2026):
+        assert sensor.native_value == 93.0
+        attrs = sensor.extra_state_attributes
+
+    assert attrs["elapsed_days"] == 15
+    assert attrs["month_days"] == 31
+    assert attrs["ranking"][0]["tariff"] == "g12"
+    assert attrs["projected_costs"]["g12"] == 93.0
 
 
 @pytest.mark.parametrize("missing_day", ["today", "tomorrow"])

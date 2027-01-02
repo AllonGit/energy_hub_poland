@@ -17,11 +17,12 @@ from custom_components.energy_hub_poland.helpers import (
 )
 from custom_components.energy_hub_poland.tariffs import (
     _ENEA_G13_ZONES,
+    find_optimal_usage_block,
     get_current_g12_price,
-    get_current_g12n_price,
     get_current_g12r_price,
     get_current_g12w_price,
     get_current_g13_price,
+    get_tariff_price,
 )
 
 # Use real Europe/Warsaw timezone so DST detection works properly
@@ -267,6 +268,24 @@ TAURON_G13 = {
 
 def _enea(dt: datetime):
     return get_current_g13_price(dt, ENEA_G13, PROVIDER_ENEA)
+
+
+def test_unified_tariff_entry_point():
+    dt = datetime(2025, 1, 15, 8, tzinfo=WARSAW)
+    dynamic = get_tariff_price(dt, "dynamic", {}, dynamic_price=0.42)
+    g13 = get_tariff_price(dt, "g13", ENEA_G13, PROVIDER_ENEA)
+
+    assert dynamic.price == 0.42
+    assert g13.price == 0.79
+    assert g13.zone == ZONE_PEAK
+
+
+def test_find_optimal_usage_block():
+    prices = {10: 0.90, 11: 0.40, 12: 0.45, 13: 0.80}
+
+    result = find_optimal_usage_block(prices, duration_hours=2)
+
+    assert result == ([11, 12], 0.425)
 
 
 class TestGetCurrentG13Price:

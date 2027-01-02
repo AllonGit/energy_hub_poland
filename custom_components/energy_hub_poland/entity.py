@@ -25,5 +25,5 @@ class EnergyHubEntity(CoordinatorEntity):
             name="Energy Hub",
             manufacturer="AllonGit",
             model="Energy Hub",
-            sw_version="v1.3.7",
+            sw_version="v2.0.0b1",
         )

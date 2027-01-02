@@ -1,6 +1,7 @@
 """Sensor platform for Energy Hub Poland."""
 
 import logging
+from calendar import monthrange
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -42,10 +43,12 @@ from .const import (
     ICONS,
     MODE_COMPARISON,
     MODE_DYNAMIC,
+    MODE_G11,
     MODE_G12,
     MODE_G12N,
     MODE_G12R,
     MODE_G12W,
+    MODE_G13,
     PROVIDER_CUSTOM,
     SENSOR_TYPE_DAILY,
     SENSOR_TYPE_TOTAL_INCREASING,
@@ -59,12 +62,8 @@ from .const import (
 from .coordinator import EnergyHubDataCoordinator
 from .entity import EnergyHubEntity as EnergyHubBaseEntity
 from .tariffs import (
-    get_current_g11_price,
-    get_current_g12_price,
-    get_current_g12n_price,
-    get_current_g12r_price,
-    get_current_g12w_price,
-    get_current_g13_price,
+    find_optimal_usage_block,
+    get_tariff_price,
 )
 
 _LOGGER = logging.getLogger(__package__)
@@ -88,6 +87,8 @@ async def async_setup_entry(
         sensors.append(PriceStatusSensor(coordinator, entry))
         sensors.append(BestUsageHourSensor(coordinator, entry))
         sensors.append(SavingsPotentialSensor(coordinator, entry))
+    elif mode == MODE_G11:
+        sensors.append(CurrentPriceSensor(coordinator, entry, "g11", config))
     elif mode == MODE_G12:
         sensors.append(CurrentPriceSensor(coordinator, entry, "g12", config))
         sensors.append(PriceStatusSensor(coordinator, entry, "g12"))
@@ -100,6 +101,9 @@ async def async_setup_entry(
     elif mode == MODE_G12N:
         sensors.append(CurrentPriceSensor(coordinator, entry, "g12n", config))
         sensors.append(PriceStatusSensor(coordinator, entry, "g12n"))
+    elif mode == MODE_G13:
+        sensors.append(CurrentPriceSensor(coordinator, entry, "g13", config))
+        sensors.append(PriceStatusSensor(coordinator, entry, "g13"))
     elif mode == MODE_COMPARISON:
         sensors.extend(setup_comparison_sensors(coordinator, entry, config))
 
@@ -122,6 +126,7 @@ def setup_dynamic_sensors(
         AveragePriceSensor(coordinator, entry, "tomorrow"),
         LowestPriceHourSensor(coordinator, entry, "tomorrow"),
         HighestPriceHourSensor(coordinator, entry, "tomorrow"),
+        OptimalUsageBlockSensor(coordinator, entry),
     ]
 
 
@@ -175,6 +180,8 @@ def setup_comparison_sensors(
     )
     if config.get(CONF_ENERGY_SENSOR):
         sensors.append(RecommendationSensor(coordinator, entry))
+        sensors.append(CostHistorySensor(coordinator, entry))
+        sensors.append(MonthlyProjectionSensor(coordinator, entry))
         for tariff in enabled_tariffs:
             sensors.append(TariffCostSensor(coordinator, entry, tariff))
 
@@ -250,33 +257,69 @@ class EnergyHubSensorEntity(EnergyHubBaseEntity, SensorEntity):
         if not isinstance(settings, dict):
             settings = self._config
 
+        dynamic_price = None
+        if tariff == "dynamic" and self.coordinator.data:
+            prices = self.coordinator.data.get("today", {})
+            dynamic_price = prices.get(poland_now.hour) if prices else None
+
+        provider = self._config.get(CONF_PROVIDER, PROVIDER_CUSTOM)
+        result = get_tariff_price(
+            poland_now,
+            tariff,
+            settings,
+            provider,
+            dynamic_price,
+        )
+        return result.price, result.zone
+
+    def _get_variable_network_fee(self, energy_price: float, tariff: str) -> float:
+        """Resolve the variable network fee for a tariff and active price zone."""
         if tariff == "dynamic":
-            if self.coordinator.data:
-                prices = self.coordinator.data.get("today", {})
-                return prices.get(poland_now.hour) if prices else None, None
-            return None, None
-        if tariff == "g11":
-            return get_current_g11_price(settings), None
-        if tariff == "g12":
-            res = get_current_g12_price(poland_now, settings)
-            return res.price, res.zone
-        if tariff == "g12w":
-            res = get_current_g12w_price(poland_now, settings)
-            return res.price, res.zone
-        if tariff == "g12r":
-            res = get_current_g12r_price(poland_now, settings)
-            return res.price, res.zone
-        if tariff == "g12n":
-            res = get_current_g12n_price(poland_now, settings)
-            return res.price, res.zone
-        if tariff == "g13":
-            res = get_current_g13_price(
-                poland_now,
-                settings,
-                self._config.get(CONF_PROVIDER, PROVIDER_CUSTOM),
-            )
-            return res.price, res.zone
-        return None, None
+            value = self._config.get(CONF_NETWORK_VARIABLE_FEE_DYNAMIC)
+        else:
+            settings = self._config.get(f"{tariff}_settings", {})
+            if not isinstance(settings, dict):
+                settings = self._config
+
+            fee_keys: tuple[str, str] | None = None
+            if tariff in {"g12", "g12w", "g12n"}:
+                if tariff == "g12":
+                    peak_key = CONF_NETWORK_VARIABLE_FEE_G12_PEAK
+                    offpeak_key = CONF_NETWORK_VARIABLE_FEE_G12_OFFPEAK
+                elif tariff == "g12w":
+                    peak_key = CONF_NETWORK_VARIABLE_FEE_G12W_PEAK
+                    offpeak_key = CONF_NETWORK_VARIABLE_FEE_G12W_OFFPEAK
+                else:
+                    peak_key = CONF_NETWORK_VARIABLE_FEE_G12N_PEAK
+                    offpeak_key = CONF_NETWORK_VARIABLE_FEE_G12N_OFFPEAK
+                fee_keys = (
+                    peak_key
+                    if energy_price == settings.get("price_peak")
+                    else offpeak_key,
+                    CONF_NETWORK_VARIABLE_FEE,
+                )
+            elif tariff == "g13":
+                if energy_price == settings.get("price_peak_1"):
+                    zone_key = CONF_NETWORK_VARIABLE_FEE_G13_PEAK1
+                elif energy_price == settings.get("price_peak_2"):
+                    zone_key = CONF_NETWORK_VARIABLE_FEE_G13_PEAK2
+                else:
+                    zone_key = CONF_NETWORK_VARIABLE_FEE_G13_OFFPEAK
+                fee_keys = (zone_key, CONF_NETWORK_VARIABLE_FEE)
+
+            value = None
+            if fee_keys:
+                value = settings.get(fee_keys[0])
+                if value is None:
+                    value = settings.get(fee_keys[1])
+            else:
+                value = settings.get(CONF_NETWORK_VARIABLE_FEE)
+                if value is None:
+                    value = settings.get(f"network_variable_fee_{tariff}")
+
+        if value is None or float(value) == 0.0:
+            value = self._config.get(CONF_NETWORK_VARIABLE_FEE, 0.0)
+        return float(value)
 
     def _calculate_total_price(
         self, energy_price: float | None, tariff: str
@@ -285,62 +328,7 @@ class EnergyHubSensorEntity(EnergyHubBaseEntity, SensorEntity):
         if energy_price is None:
             return None
 
-        variable_fee = None
-        if tariff == "dynamic":
-            variable_fee = self._config.get(CONF_NETWORK_VARIABLE_FEE_DYNAMIC)
-        elif tariff == "g12":
-            tariff_settings = self._config.get(f"{tariff}_settings", {})
-            if energy_price == tariff_settings.get("price_peak"):
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE_G12_PEAK)
-            else:
-                variable_fee = tariff_settings.get(
-                    CONF_NETWORK_VARIABLE_FEE_G12_OFFPEAK
-                )
-            if variable_fee is None:
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE)
-        elif tariff == "g12w":
-            tariff_settings = self._config.get(f"{tariff}_settings", {})
-            if energy_price == tariff_settings.get("price_peak"):
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE_G12W_PEAK)
-            else:
-                variable_fee = tariff_settings.get(
-                    CONF_NETWORK_VARIABLE_FEE_G12W_OFFPEAK
-                )
-            if variable_fee is None:
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE)
-        elif tariff == "g12n":
-            tariff_settings = self._config.get(f"{tariff}_settings", {})
-            if energy_price == tariff_settings.get("price_peak"):
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE_G12N_PEAK)
-            else:
-                variable_fee = tariff_settings.get(
-                    CONF_NETWORK_VARIABLE_FEE_G12N_OFFPEAK
-                )
-            if variable_fee is None:
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE)
-        elif tariff == "g13":
-            tariff_settings = self._config.get(f"{tariff}_settings", {})
-            if energy_price == tariff_settings.get("price_peak_1"):
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE_G13_PEAK1)
-            elif energy_price == tariff_settings.get("price_peak_2"):
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE_G13_PEAK2)
-            else:
-                variable_fee = tariff_settings.get(
-                    CONF_NETWORK_VARIABLE_FEE_G13_OFFPEAK
-                )
-            if variable_fee is None:
-                variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE)
-        else:
-            tariff_settings = self._config.get(f"{tariff}_settings", {})
-            variable_fee = tariff_settings.get(CONF_NETWORK_VARIABLE_FEE)
-            if variable_fee is None:
-                legacy_key = f"network_variable_fee_{tariff}"
-                variable_fee = tariff_settings.get(legacy_key)
-
-        if variable_fee is None or float(variable_fee) == 0.0:
-            variable_fee = self._config.get(CONF_NETWORK_VARIABLE_FEE, 0.0)
-
-        variable_fee = float(variable_fee)
+        variable_fee = float(self._get_variable_network_fee(energy_price, tariff))
         total_net = energy_price + variable_fee
 
         vat_rate_str = self._config.get(CONF_VAT_RATE, "0")
@@ -597,6 +585,12 @@ class RecommendationSensor(EnergyConsumerEntity):
         dyn_cost = enabled_costs.get("dynamic", 0.0)
         attrs = {
             "costs": enabled_costs,
+            "cost_history": self.coordinator.data.get("cost_history", {}),
+            "last_reset": (
+                self.coordinator.data.get("last_reset").isoformat()
+                if self.coordinator.data.get("last_reset")
+                else None
+            ),
         }
         for k, v in enabled_costs.items():
             if k != "dynamic":
@@ -605,6 +599,136 @@ class RecommendationSensor(EnergyConsumerEntity):
                     2,
                 )
         return attrs
+
+
+class MonthlyProjectionSensor(EnergyHubSensorEntity):
+    """Sensor projecting the cheapest month-to-date tariff cost."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_icon = "mdi:cash-clock"
+
+    def __init__(
+        self, coordinator: EnergyHubDataCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the monthly projection sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_translation_key = "monthly_projection"
+        self._attr_unique_id = f"monthly_projection_{entry.entry_id}"
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        """Return the currency used for monthly projections."""
+        return "PLN"
+
+    def _ranking(self) -> list[tuple[str, float]]:
+        """Return enabled tariffs sorted by accumulated month cost."""
+        costs = self.coordinator.data.get("costs", {})
+        enabled = self._config.get(
+            CONF_ENABLED_TARIFFS,
+            ["dynamic", "g11", "g12", "g12w", "g12r", "g12n", "g13"],
+        )
+        return sorted(
+            (
+                (tariff, round(float(value), 2))
+                for tariff, value in costs.items()
+                if tariff in enabled
+            ),
+            key=lambda item: item[1],
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the projected current-month cost for the cheapest tariff."""
+        ranking = self._ranking()
+        if not ranking:
+            return None
+
+        now = dt_util.now().astimezone(ZoneInfo("Europe/Warsaw"))
+        elapsed_days = max(1, now.day)
+        month_days = monthrange(now.year, now.month)[1]
+        cheapest_cost = ranking[0][1]
+        if cheapest_cost <= 0:
+            return None
+        return round(cheapest_cost * month_days / elapsed_days, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose tariff ranking, projected costs and elapsed-month progress."""
+        ranking = self._ranking()
+        now = dt_util.now().astimezone(ZoneInfo("Europe/Warsaw"))
+        month_days = monthrange(now.year, now.month)[1]
+        elapsed_fraction = round(now.day / month_days, 4)
+
+        projected = {}
+        for tariff, cost in ranking:
+            projected[tariff] = round(cost * month_days / max(1, now.day), 2)
+
+        return {
+            "ranking": [
+                {"tariff": tariff, "month_to_date": cost} for tariff, cost in ranking
+            ],
+            "projected_costs": projected,
+            "elapsed_days": now.day,
+            "month_days": month_days,
+            "elapsed_fraction": elapsed_fraction,
+        }
+
+
+class CostHistorySensor(EnergyHubSensorEntity):
+    """Sensor exposing the cheapest accumulated tariff cost and monthly history."""
+
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_icon = "mdi:chart-box"
+
+    def __init__(
+        self, coordinator: EnergyHubDataCoordinator, entry: ConfigEntry
+    ) -> None:
+        """Initialize the cost history sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_translation_key = "cost_history"
+        self._attr_unique_id = f"cost_history_{entry.entry_id}"
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        """Return the currency used for accumulated costs."""
+        return "PLN"
+
+    @property
+    def native_value(self) -> float:
+        """Return the cheapest tariff cost accumulated in the current month."""
+        costs = self.coordinator.data.get("costs", {})
+        enabled = self._config.get(
+            CONF_ENABLED_TARIFFS,
+            ["dynamic", "g11", "g12", "g12w", "g12r", "g12n", "g13"],
+        )
+        enabled_costs = [value for tariff, value in costs.items() if tariff in enabled]
+        if not enabled_costs:
+            return 0.0
+        return round(min(enabled_costs), 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose current costs and up to 24 months of tariff history."""
+        costs = self.coordinator.data.get("costs", {})
+        history = self.coordinator.data.get("cost_history", {})
+        enabled = self._config.get(
+            CONF_ENABLED_TARIFFS,
+            ["dynamic", "g11", "g12", "g12w", "g12r", "g12n", "g13"],
+        )
+        return {
+            "current_costs": {
+                tariff: round(value, 2)
+                for tariff, value in costs.items()
+                if tariff in enabled
+            },
+            "history": history,
+            "last_reset": (
+                self.coordinator.data.get("last_reset").isoformat()
+                if self.coordinator.data.get("last_reset")
+                else None
+            ),
+        }
 
 
 class PriceStatusSensor(EnergyHubSensorEntity):
@@ -745,6 +869,52 @@ class BestUsageHourSensor(EnergyHubSensorEntity):
         return {
             "price": self._convert_price(total_price["total"] if total_price else None),
             "source": source,
+        }
+
+
+class OptimalUsageBlockSensor(EnergyHubSensorEntity):
+    """Sensor suggesting the cheapest continuous 2-hour usage window."""
+
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, coordinator: EnergyHubDataCoordinator, entry: ConfigEntry):
+        """Initialize the optimal usage block sensor."""
+        super().__init__(coordinator, entry)
+        self._attr_translation_key = "optimal_usage_block"
+        self._attr_unique_id = f"optimal_usage_block_{entry.entry_id}"
+
+    def _get_best_block(self) -> tuple[list[int], dict[int, float], str] | None:
+        """Find the cheapest two consecutive hours in the relevant series."""
+        prices, source = self._get_relevant_price_series()
+        result = find_optimal_usage_block(prices, duration_hours=2)
+        if result:
+            block, _ = result
+            return block, prices, source
+        return None
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the start and end of the cheapest 2-hour block."""
+        result = self._get_best_block()
+        if result is None:
+            return None
+        block, _, _ = result
+        return f"{block[0]:02d}:00-{block[-1] + 1:02d}:00"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose block details for automation and dashboard cards."""
+        result = self._get_best_block()
+        if result is None:
+            return {"source": "none", "hours": []}
+        block, prices, source = result
+        average_price = sum(prices[hour] for hour in block) / len(block)
+        total = self._calculate_total_price(average_price, "dynamic")
+        return {
+            "source": source,
+            "hours": block,
+            "average_price": self._convert_price(total["total"] if total else None),
+            "duration_hours": 2,
         }
 
 

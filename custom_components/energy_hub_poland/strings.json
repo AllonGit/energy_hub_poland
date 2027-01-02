@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Select Operation Mode - Energy Hub",
-        "description": "Choose how the integration should operate:\n- **Dynamic Tariff (RCE):** Monitoring market prices.\n- **Virtual G12/G12w/G12r/G12n Tariff:** Cost simulation for fixed tariffs.\n- **Comparison Mode:** Real-time comparison of all tariffs (G11, G12, G12w, G12r, G12n, G13).",
+        "description": "Choose how the integration should operate:\n- **Dynamic Tariff (RCE):** Monitoring market prices.\n- **G11 Tariff:** Cost simulation for a user-configured flat rate.\n- **Virtual G12/G12w/G12r/G12n/G13 Tariffs:** Cost simulation for user-configured tariffs.\n- **Comparison Mode:** Real-time comparison of all tariffs (dynamic, G11, G12, G12w, G12r, G12n, G13).",
         "data": {
           "operation_mode": "Operation Mode"
         }
@@ -196,10 +196,12 @@
     "operation_mode": {
       "options": {
         "dynamic": "Dynamic Tariff (RCE)",
+        "g11": "Virtual G11 Tariff",
         "g12": "Virtual G12 Tariff",
         "g12w": "Virtual G12w Tariff",
         "g12r": "Virtual G12r Tariff",
         "g12n": "Virtual G12n Tariff",
+        "g13": "Virtual G13 Tariff",
         "comparison": "Comparison Mode (all tariffs)"
       }
     },
@@ -403,6 +405,15 @@
       "savings_potential": {
         "name": "Savings potential"
       },
+      "optimal_usage_block": {
+        "name": "Optimal 2-hour usage block"
+      },
+      "cost_history": {
+        "name": "Cheapest monthly tariff cost"
+      },
+      "monthly_projection": {
+        "name": "Projected cheapest monthly cost"
+      },
       "kse_load": {
         "name": "KSE: Energy Load"
       },
@@ -437,6 +448,9 @@
       },
       "price_spike": {
         "name": "Price spike"
+      },
+      "optimal_usage_window": {
+        "name": "Optimal usage window"
       }
     }
   }
